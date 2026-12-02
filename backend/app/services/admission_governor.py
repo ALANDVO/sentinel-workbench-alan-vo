@@ -228,7 +228,7 @@ def admission_governor_simulate(
 
         if allowed:
             total_admitted += 1
-            granted_concurrencies.append(granted_concurrencies[-1] + requested if granted_concurrencies else requested)
+            granted_concurrencies.append(requested if allowed else 0)
             total_rejected_inline += 0  # tracked in reason
         else:
             if "headroom-fallback" in reason:
