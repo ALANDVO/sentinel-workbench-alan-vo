@@ -142,10 +142,13 @@ def admission_governor_compute_jitter(
     shard = _shard_watermark(shard_id, watermarks)
     # Jitter grows with current concurrency pressure
     pressure_ratio = shard.current_concurrency / max(shard.high_water_mark, 1)
-    jitter_scale = 1.0 + pressure_ratio  # type: ignore[arg-type]
 
-    raw_jitter = random.uniform(0.0, max_jitter_ms)
-    jitter = raw_jitter * jitter_scale
+    # Deterministic pressure-proportional jitter floor plus random offset for decorrelation
+    # This guarantees higher concurrency => higher minimum jitter, preventing synchronized
+    # 32->1->32 concurrency collapses while randomness still disperses shards
+    pressure_jitter_floor = max_jitter_ms * pressure_ratio
+    raw_random_offset = random.uniform(0.0, max_jitter_ms * 0.15)
+    jitter = pressure_jitter_floor + raw_random_offset
 
     # Decorrelation: shift by shard hash so different shards get different phases
     tag_hash = hash(shard_id) % int(decorrelation_radius_ms)
