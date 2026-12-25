@@ -9,6 +9,7 @@ back to inline drop under pressure.
 
 from __future__ import annotations
 
+import hashlib
 import random
 import time
 from collections.abc import Sequence
@@ -151,7 +152,11 @@ def admission_governor_compute_jitter(
     jitter = pressure_jitter_floor + raw_random_offset
 
     # Decorrelation: shift by shard hash so different shards get different phases
-    tag_hash = hash(shard_id) % int(decorrelation_radius_ms)
+    # Deterministic shard-id hash using sha256 for cross-run reproducibility;
+    # avoids PYTHONHASHSEED variability. Binds jitter phase to shard identity
+    # without randomness, while still preventing synchronized backoff expiry
+    # across shards.
+    tag_hash = int(hashlib.sha256(shard_id.encode()).hexdigest()[:8], 16) % int(decorrelation_radius_ms)
     decorrelation_tag = f"jitter-{shard_id}-{tag_hash:03d}"
 
     scheduled_resume = time.time() + (base_ms + jitter) / 1000.0
